@@ -1,0 +1,16 @@
+[package]
+name = "marvedit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Éditeur de texte/code TUI aux raccourcis Notepad, thèmes Marvel"
+
+[dependencies]
+ratatui = "0.29"
+# Presse-papiers système (X11 + Wayland sous Linux, natif sous Windows/macOS)
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

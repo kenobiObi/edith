@@ -1,0 +1,1 @@
+/home/funny/trash/xedit/target/release/marvedit: /home/funny/trash/xedit/src/app.rs /home/funny/trash/xedit/src/editing.rs /home/funny/trash/xedit/src/highlight.rs /home/funny/trash/xedit/src/input.rs /home/funny/trash/xedit/src/main.rs /home/funny/trash/xedit/src/theme.rs /home/funny/trash/xedit/src/ui.rs /home/funny/trash/xedit/src/util.rs
