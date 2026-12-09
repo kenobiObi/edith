@@ -1,4 +1,4 @@
-# MarvEdit
+# e.d.i.t.h
 
 A fast, terminal-based (TUI) text and code editor written in Rust, with **Windows Notepad–style keyboard shortcuts** and a collection of **Marvel-inspired color themes**.
 
