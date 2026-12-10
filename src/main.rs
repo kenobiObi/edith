@@ -1,4 +1,4 @@
-//! MarvEdit — éditeur de texte/code en mode terminal (TUI).
+//! edith — éditeur de texte/code en mode terminal (TUI).
 //! Raccourcis façon Notepad, thèmes Marvel (Infinity Ultron, J.A.R.V.I.S., ...).
 
 mod app;

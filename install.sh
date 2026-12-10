@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs MarvEdit and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
+# Installs edith and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
 #
 #   ./install.sh              install for the current user (~/.local/bin)
 #   ./install.sh --system     install for everyone (/usr/local/bin, asks for sudo)
@@ -7,7 +7,7 @@
 set -euo pipefail
 
 CMD="edith"
-BIN_NAME="marvedit"
+BIN_NAME="edith"
 MIN_RUST="1.85"   # recent dependencies use edition 2024
 SYSTEM=0
 UNINSTALL=0
@@ -39,7 +39,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
   else
     echo "Rien à supprimer : ${DEST} n'existe pas."
   fi
-  echo "(La configuration du thème reste dans ~/.config/marvedit — supprime-la à la main si tu veux.)"
+  echo "(La configuration du thème reste dans ~/.config/edith — supprime-la à la main si tu veux.)"
   exit 0
 fi
 
@@ -85,7 +85,7 @@ echo "✔ $(cargo --version)"
 # ── Name clash with another "xedit" (e.g. the X11 editor from x11-apps) ──
 if EXISTING="$(command -v "$CMD" 2>/dev/null)" && [ "$EXISTING" != "$DEST" ]; then
   echo "⚠ Une commande « ${CMD} » existe déjà : ${EXISTING}"
-  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de MarvEdit."
+  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de edith."
   read -r -p "  Continuer quand même ? [o/N] " rep
   case "$rep" in o|O|y|Y) ;; *) echo "Annulé."; exit 1 ;; esac
 fi
@@ -123,7 +123,7 @@ if [ "$SYSTEM" -eq 0 ]; then
       LINE='export PATH="$HOME/.local/bin:$PATH"'
       for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
         [ -f "$rc" ] || continue
-        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the MarvEdit installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
+        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the edith installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
       done
       echo "ℹ Ouvre un nouveau terminal (ou fais : export PATH=\"\$HOME/.local/bin:\$PATH\") pour utiliser « ${CMD} »."
       ;;

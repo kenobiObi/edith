@@ -24,8 +24,8 @@ Install it once and launch it anywhere with a single command: `xedit`.
 ### Linux
 
 ```bash
-git clone https://github.com/<your-user>/marvedit.git
-cd marvedit
+git clone https://github.com/<your-user>/edith.git
+cd edith
 ./install.sh
 ```
 
@@ -59,7 +59,7 @@ Windows Terminal is recommended (true-color support).
 
 ```bash
 cargo build --release
-./target/release/marvedit path/to/file.rs
+./target/release/edith path/to/file.rs
 ```
 
 ## Usage
@@ -118,12 +118,12 @@ Open the menu with `Ctrl+T`, move with `↑`/`↓`, confirm with `Enter`, cancel
 <img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/bc43f250-1af8-4844-9a9d-6668f3e07ae2" />
 
 
-The selected theme is stored in `~/.config/marvedit/theme` (Linux) or `%APPDATA%\marvedit\theme` (Windows).
+The selected theme is stored in `~/.config/edith/theme` (Linux) or `%APPDATA%\edith\theme` (Windows).
 
 ## Project structure
 
 ```
-marvedit/
+edith/
 ├── Cargo.toml
 ├── install.sh          # Linux installer (creates the `xedit` command)
 ├── install.ps1         # Windows installer

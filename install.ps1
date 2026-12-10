@@ -1,5 +1,5 @@
 <#
- Installs MarvEdit and creates the `edith` command on Windows (PowerShell).
+ Installs edith and creates the `edith` command on Windows (PowerShell).
 
    .\install.ps1              install for the current user
    .\install.ps1 -Uninstall   uninstall
@@ -24,7 +24,7 @@ if ($Uninstall) {
     if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir; Write-Host "✔ $InstallDir supprimé." }
     else { Write-Host "Rien à supprimer." }
     Remove-FromUserPath $InstallDir
-    Write-Host "✔ PATH nettoyé. (Configuration éventuelle : %APPDATA%\marvedit)"
+    Write-Host "✔ PATH nettoyé. (Configuration éventuelle : %APPDATA%\edith)"
     exit 0
 }
 
@@ -40,7 +40,7 @@ cargo build --release
 if ($LASTEXITCODE -ne 0) { Write-Host "✘ La compilation a échoué." -ForegroundColor Red; exit 1 }
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item -Force 'target\release\marvedit.exe' $Dest
+Copy-Item -Force 'target\release\edith.exe' $Dest
 Write-Host "✔ Installé : $Dest"
 
 $cur = [Environment]::GetEnvironmentVariable('Path', 'User')
