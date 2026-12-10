@@ -1,5 +1,5 @@
 <#
- Installs MarvEdit and creates the `xedit` command on Windows (PowerShell).
+ Installs MarvEdit and creates the `edith` command on Windows (PowerShell).
 
    .\install.ps1              install for the current user
    .\install.ps1 -Uninstall   uninstall
@@ -10,8 +10,8 @@
 param([switch]$Uninstall)
 
 $ErrorActionPreference = 'Stop'
-$InstallDir = Join-Path $env:LOCALAPPDATA 'xedit'
-$Dest = Join-Path $InstallDir 'xedit.exe'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'edith'
+$Dest = Join-Path $InstallDir 'edith.exe'
 
 function Remove-FromUserPath($dir) {
     $cur = [Environment]::GetEnvironmentVariable('Path', 'User')

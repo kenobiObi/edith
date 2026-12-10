@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs MarvEdit and creates the `editx` command (Linux: Debian/Ubuntu/Fedora/...).
+# Installs MarvEdit and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
 #
 #   ./install.sh              install for the current user (~/.local/bin)
 #   ./install.sh --system     install for everyone (/usr/local/bin, asks for sudo)
