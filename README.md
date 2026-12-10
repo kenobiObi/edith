@@ -97,19 +97,11 @@ xedit main.rs         # open (or create) a file
 
 Open the menu with `Ctrl+T`, move with `↑`/`↓`, confirm with `Enter`, cancel with `Esc`. The theme is previewed live and saved to your config directory.
 
-| Theme | Inspiration |
-|---|---|
-| **Infinity Ultron** | Gunmetal black, crimson eye glow, the six Infinity Stones as syntax colors |
-| **J.A.R.V.I.S.** | Iron Man's gold/yellow HUD with cyan accents |
-| Iron Man | Red and gold armor |
-| Captain America | Navy, red and white |
-| Hulk | Green with purple accents |
-| Thor | Storm blue, lightning and gold |
-| Black Panther | Vibranium purple on black |
-| Thanos | Purple with Infinity Gauntlet gold |
-| Doctor Strange | Sling-ring orange and cloak red |
-| Spider-Man | Red and blue |
-| Loki | Green and gold on black |
+<img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/54e0842f-1842-4043-9c3d-1ecbbff6de9b" />
+<img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/c8e1f67e-0266-459d-b036-95fbd95b1f56" />
+<img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/a72f840e-9c42-4dae-b3fc-47bfcf896d04" />
+<img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/bc43f250-1af8-4844-9a9d-6668f3e07ae2" />
+
 
 The selected theme is stored in `~/.config/marvedit/theme` (Linux) or `%APPDATA%\marvedit\theme` (Windows).
 
