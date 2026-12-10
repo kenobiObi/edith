@@ -6,7 +6,7 @@
 #   ./install.sh --uninstall  uninstall (add --system if installed system-wide)
 set -euo pipefail
 
-CMD="editx"
+CMD="edith"
 BIN_NAME="marvedit"
 MIN_RUST="1.85"   # recent dependencies use edition 2024
 SYSTEM=0
@@ -88,6 +88,21 @@ if EXISTING="$(command -v "$CMD" 2>/dev/null)" && [ "$EXISTING" != "$DEST" ]; th
   echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de MarvEdit."
   read -r -p "  Continuer quand même ? [o/N] " rep
   case "$rep" in o|O|y|Y) ;; *) echo "Annulé."; exit 1 ;; esac
+fi
+
+# A C compiler/linker is required to build Rust crates
+if ! command -v cc >/dev/null 2>&1; then
+    echo "C compiler not found, installing build tools (sudo required)..."
+    if command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update && sudo apt-get install -y build-essential pkg-config
+    elif command -v dnf >/dev/null 2>&1; then
+        sudo dnf install -y gcc pkgconf-pkg-config
+    elif command -v pacman >/dev/null 2>&1; then
+        sudo pacman -S --needed --noconfirm base-devel
+    else
+        echo "Unsupported distribution: please install gcc manually." >&2
+        exit 1
+    fi
 fi
 
 # ── Build ──
