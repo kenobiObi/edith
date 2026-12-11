@@ -49,7 +49,7 @@ impl App {
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "Sans titre".into());
-        let left = format!(" ◆ edith │ {}{}", name, if self.dirty { " ●" } else { "" });
+        let left = format!(" ◆ MarvEdit │ {}{}", name, if self.dirty { " ●" } else { "" });
         let right = format!("{} ", t.name);
         f.render_widget(
             Paragraph::new(pad_between(&left, &right, chunks[0].width as usize)).style(bar),
@@ -65,6 +65,8 @@ impl App {
         self.ensure_visible();
 
         let sel = self.sel_range();
+        // Markdown: is a fenced code block already open at the first visible line?
+        let mut in_fence = self.lang == Lang::Markdown && self.fence_open_before(self.scroll_row);
         let mut rows: Vec<Line> = Vec::with_capacity(self.view_h);
         for y in 0..self.view_h {
             let r = self.scroll_row + y;
@@ -79,10 +81,14 @@ impl App {
             let row_bg = if is_cur { t.line_bg } else { t.bg };
             let chars: Vec<char> = self.lines[r].chars().collect();
             let len = chars.len();
-            let colors = if self.highlight {
-                self.highlight_line(&chars)
-            } else {
-                vec![t.fg; len]
+            let colors = match self.lang {
+                Lang::Plain => vec![t.fg; len],
+                Lang::Code { .. } => self.highlight_line(&chars),
+                Lang::Markdown => {
+                    let (c, open) = self.highlight_markdown(&chars, in_fence);
+                    in_fence = open;
+                    c
+                }
             };
             let gutter = format!(" {:>w$} │", r + 1, w = nd);
             let gstyle = Style::default()

@@ -48,21 +48,55 @@ pub(crate) fn config_file() -> Option<PathBuf> {
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
     }?;
-    Some(base.join("edith").join("theme"))
+    Some(base.join("marvedit").join("theme"))
 }
 
-/// (coloration activée, '#' = commentaire)
-pub(crate) fn lang_flags(path: Option<&Path>) -> (bool, bool) {
+/// Files recognised by name: `Path::extension()` is `None` for dotfiles such as `.bashrc`,
+/// and for names like `Makefile`, so they cannot be detected by extension.
+const HASH_COMMENT_NAMES: &[&str] = &[
+    ".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", ".zshrc", ".zprofile",
+    ".zshenv", ".profile", ".gitignore", ".gitconfig", ".gitattributes", ".env",
+    ".editorconfig", "makefile", "dockerfile", "pkgbuild", "cmakelists.txt",
+];
+
+/// How a buffer is highlighted.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Lang {
+    /// No highlighting.
+    Plain,
+    /// Generic source code. `hash_comments`: `#` starts a comment (shell, Python, TOML, ...).
+    Code { hash_comments: bool },
+    Markdown,
+}
+
+/// Picks the highlighting mode from the file name / extension.
+/// `first_line` is used to detect shebang scripts (`#!/bin/bash`, `#!/usr/bin/env python3`).
+pub(crate) fn detect_lang(path: Option<&Path>, first_line: &str) -> Lang {
+    let hash = Lang::Code { hash_comments: true };
+    if first_line.starts_with("#!") {
+        return hash;
+    }
+    let name = path
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        .map(|n| n.to_lowercase());
+    if let Some(n) = name.as_deref() {
+        if HASH_COMMENT_NAMES.contains(&n) {
+            return hash;
+        }
+    }
     let ext = path
         .and_then(|p| p.extension())
         .and_then(|e| e.to_str())
         .map(|e| e.to_lowercase());
     match ext.as_deref() {
-        None => (false, false),
-        Some("txt") | Some("md") | Some("log") | Some("csv") => (false, false),
-        Some("py") | Some("sh") | Some("bash") | Some("toml") | Some("yaml") | Some("yml")
-        | Some("rb") | Some("conf") | Some("ini") | Some("pl") | Some("r") => (true, true),
-        Some(_) => (true, false),
+        None => Lang::Plain,
+        Some("md") | Some("markdown") => Lang::Markdown,
+        Some("txt") | Some("log") | Some("csv") => Lang::Plain,
+        Some("py") | Some("sh") | Some("bash") | Some("zsh") | Some("toml") | Some("yaml")
+        | Some("yml") | Some("rb") | Some("conf") | Some("ini") | Some("pl") | Some("r")
+        | Some("mk") => hash,
+        Some(_) => Lang::Code { hash_comments: false },
     }
 }
 
@@ -85,4 +119,40 @@ pub(crate) fn pad_between(left: &str, right: &str, width: usize) -> String {
         return left.chars().take(width).collect();
     }
     format!("{left}{}{right}", " ".repeat(width - l - r))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HASH: Lang = Lang::Code { hash_comments: true };
+    const CODE: Lang = Lang::Code { hash_comments: false };
+
+    #[test]
+    fn dotfiles_are_highlighted_with_hash_comments() {
+        assert_eq!(detect_lang(Some(Path::new("/home/u/.bashrc")), ""), HASH);
+        assert_eq!(detect_lang(Some(Path::new(".zshrc")), ""), HASH);
+        assert_eq!(detect_lang(Some(Path::new("Makefile")), ""), HASH);
+    }
+
+    #[test]
+    fn shebang_enables_highlighting_without_extension() {
+        assert_eq!(detect_lang(Some(Path::new("script")), "#!/usr/bin/env bash"), HASH);
+        assert_eq!(detect_lang(None, "#!/bin/sh"), HASH);
+    }
+
+    #[test]
+    fn markdown_is_detected() {
+        assert_eq!(detect_lang(Some(Path::new("README.md")), ""), Lang::Markdown);
+        assert_eq!(detect_lang(Some(Path::new("notes.MARKDOWN")), ""), Lang::Markdown);
+    }
+
+    #[test]
+    fn extensions_still_work() {
+        assert_eq!(detect_lang(Some(Path::new("a.rs")), ""), CODE);
+        assert_eq!(detect_lang(Some(Path::new("a.sh")), ""), HASH);
+        assert_eq!(detect_lang(Some(Path::new("notes.txt")), ""), Lang::Plain);
+        assert_eq!(detect_lang(Some(Path::new("README")), "hello"), Lang::Plain);
+        assert_eq!(detect_lang(None, ""), Lang::Plain);
+    }
 }

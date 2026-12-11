@@ -69,8 +69,7 @@ pub(crate) struct App {
     pub(crate) path: Option<PathBuf>,
     pub(crate) dirty: bool,
     pub(crate) crlf: bool,
-    pub(crate) highlight: bool,
-    pub(crate) hash_comments: bool,
+    pub(crate) lang: Lang,
 
     pub(crate) undo: Vec<Snapshot>,
     pub(crate) redo: Vec<Snapshot>,
@@ -103,8 +102,7 @@ impl App {
             path: None,
             dirty: false,
             crlf: false,
-            highlight: false,
-            hash_comments: false,
+            lang: Lang::Plain,
             undo: Vec::new(),
             redo: Vec::new(),
             prev_edit: EditKind::None,
@@ -164,9 +162,8 @@ impl App {
     }
 
     pub(crate) fn update_lang(&mut self) {
-        let (h, hash) = lang_flags(self.path.as_deref());
-        self.highlight = h;
-        self.hash_comments = hash;
+        let first = self.lines.first().map(String::as_str).unwrap_or("");
+        self.lang = detect_lang(self.path.as_deref(), first);
     }
 
     pub(crate) fn open_path(&mut self, path: PathBuf) {
