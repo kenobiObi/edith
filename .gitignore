@@ -1,0 +1,12 @@
+# Build output
+/target
+
+# Editors / OS
+*.swp
+*~
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Note: Cargo.lock is committed on purpose (this is an application, not a library)
