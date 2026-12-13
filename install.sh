@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Installs edith and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
+# Installs MarvEdit and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
 #
 #   ./install.sh              install for the current user (~/.local/bin)
 #   ./install.sh --system     install for everyone (/usr/local/bin, asks for sudo)
 #   ./install.sh --uninstall  uninstall (add --system if installed system-wide)
+#   ./install.sh --keep-build keep the build files (target/) after installing
 set -euo pipefail
 
 CMD="edith"
@@ -11,12 +12,15 @@ BIN_NAME="edith"
 MIN_RUST="1.85"   # recent dependencies use edition 2024
 SYSTEM=0
 UNINSTALL=0
+KEEP_BUILD=0
+RUSTUP_INSTALLED_BY_US=0
 
 for arg in "$@"; do
   case "$arg" in
     --system)    SYSTEM=1 ;;
     --uninstall) UNINSTALL=1 ;;
-    -h|--help)   sed -n '2,6p' "$0"; exit 0 ;;
+    --keep-build) KEEP_BUILD=1 ;;
+    -h|--help)   sed -n '2,7p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $arg"; exit 1 ;;
   esac
 done
@@ -30,6 +34,19 @@ else
   SUDO=""
 fi
 DEST="${DEST_DIR}/${CMD}"
+if [ "$SYSTEM" -eq 1 ]; then
+  MAN_DIR="/usr/local/share/man/man1"
+else
+  MAN_DIR="${HOME}/.local/share/man/man1"   # found by man-db because ~/.local/bin is in PATH
+fi
+MAN_DEST="${MAN_DIR}/${CMD}.1"
+
+# Refresh the man-db index (only useful for system-wide installs; harmless otherwise)
+update_mandb() {
+  if [ "$SYSTEM" -eq 1 ] && command -v mandb >/dev/null 2>&1; then
+    $SUDO mandb -q >/dev/null 2>&1 || true
+  fi
+}
 
 # ── Uninstall ──
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -39,7 +56,12 @@ if [ "$UNINSTALL" -eq 1 ]; then
   else
     echo "Rien à supprimer : ${DEST} n'existe pas."
   fi
-  echo "(La configuration du thème reste dans ~/.config/edith — supprime-la à la main si tu veux.)"
+  if [ -e "$MAN_DEST" ]; then
+    $SUDO rm -f "$MAN_DEST"
+    update_mandb
+    echo "✔ ${MAN_DEST} supprimé."
+  fi
+  echo "(La configuration du thème reste dans ~/.config/marvedit — supprime-la à la main si tu veux.)"
   exit 0
 fi
 
@@ -74,6 +96,7 @@ if ! rust_ok; then
     exit 1
   fi
   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+  RUSTUP_INSTALLED_BY_US=1
   export PATH="$HOME/.cargo/bin:$PATH"
   if ! rust_ok; then
     echo "✘ Rust n'a pas pu être configuré correctement. Ouvre un nouveau terminal et relance ./install.sh"
@@ -82,27 +105,12 @@ if ! rust_ok; then
 fi
 echo "✔ $(cargo --version)"
 
-# ── Name clash with another "xedit" (e.g. the X11 editor from x11-apps) ──
+# ── Name clash with another "edith" (e.g. the X11 editor from x11-apps) ──
 if EXISTING="$(command -v "$CMD" 2>/dev/null)" && [ "$EXISTING" != "$DEST" ]; then
   echo "⚠ Une commande « ${CMD} » existe déjà : ${EXISTING}"
-  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de edith."
+  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de MarvEdit."
   read -r -p "  Continuer quand même ? [o/N] " rep
   case "$rep" in o|O|y|Y) ;; *) echo "Annulé."; exit 1 ;; esac
-fi
-
-# A C compiler/linker is required to build Rust crates
-if ! command -v cc >/dev/null 2>&1; then
-    echo "C compiler not found, installing build tools (sudo required)..."
-    if command -v apt-get >/dev/null 2>&1; then
-        sudo apt-get update && sudo apt-get install -y build-essential pkg-config
-    elif command -v dnf >/dev/null 2>&1; then
-        sudo dnf install -y gcc pkgconf-pkg-config
-    elif command -v pacman >/dev/null 2>&1; then
-        sudo pacman -S --needed --noconfirm base-devel
-    else
-        echo "Unsupported distribution: please install gcc manually." >&2
-        exit 1
-    fi
 fi
 
 # ── Build ──
@@ -115,20 +123,77 @@ $SUDO mkdir -p "$DEST_DIR"
 $SUDO install -m 755 "target/release/${BIN_NAME}" "$DEST"
 echo "✔ Installé : ${DEST}"
 
+# ── Manual page (must happen before the cleanup below, which may remove the sources) ──
+# Look for the page in the usual places, so renaming the project or moving the file still works:
+# man/<cmd>.1, <cmd>.1, man/edith.1, edith.1, then any other *.1 file.
+MAN_SRC=""
+for f in "man/${CMD}.1" "${CMD}.1" "man/edith.1" "edith.1" man/*.1 ./*.1; do
+  if [ -f "$f" ]; then MAN_SRC="$f"; break; fi
+done
+MAN_INSTALLED=0
+if [ -n "$MAN_SRC" ]; then
+  $SUDO mkdir -p "$MAN_DIR"
+  $SUDO install -m 644 "$MAN_SRC" "$MAN_DEST"
+  update_mandb
+  MAN_INSTALLED=1
+  echo "✔ Page de manuel installée : ${MAN_DEST}  (source : ${MAN_SRC})"
+else
+  echo "⚠ Aucun fichier de page de manuel (*.1) trouvé dans le projet : « man ${CMD} » ne sera pas disponible."
+fi
+
 # ── PATH (user install only) ──
 if [ "$SYSTEM" -eq 0 ]; then
   case ":${PATH}:" in
     *":${DEST_DIR}:"*) ;;
     *)
+      # shellcheck disable=SC2016  # the $HOME must stay literal in the rc file
       LINE='export PATH="$HOME/.local/bin:$PATH"'
       for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
         [ -f "$rc" ] || continue
-        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the edith installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
+        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the MarvEdit installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
       done
       echo "ℹ Ouvre un nouveau terminal (ou fais : export PATH=\"\$HOME/.local/bin:\$PATH\") pour utiliser « ${CMD} »."
       ;;
   esac
 fi
 
+# ── Cleanup: remove what is no longer needed to run the editor ──
+# The installed binary is standalone, so build files and (optionally) the sources can go.
+# Only things created by this script or by the build are ever removed.
+SRC_DIR="$(pwd)"
+REMOVE_SRC=0
+if [ "$KEEP_BUILD" -eq 0 ]; then
+  rm -rf "${SRC_DIR}/target"
+  echo "✔ Fichiers de compilation supprimés (target/)."
+
+  # Safety: only offer to delete the folder if it really is the MarvEdit project
+  if [ "$SRC_DIR" = "/" ] || [ "$SRC_DIR" = "$HOME" ] || ! grep -q '^name = "marvedit"' "${SRC_DIR}/Cargo.toml" 2>/dev/null; then
+    :
+  elif [ -d "${SRC_DIR}/.git" ]; then
+    echo "ℹ Dossier source conservé (dépôt git détecté)."
+  else
+    read -r -p "  Supprimer aussi le dossier source (${SRC_DIR}) ? [o/N] " rep
+    case "$rep" in o|O|y|Y) REMOVE_SRC=1 ;; esac
+  fi
+
+  # Only offer to remove Rust if this very script installed it
+  if [ "$RUSTUP_INSTALLED_BY_US" -eq 1 ]; then
+    read -r -p "  Désinstaller aussi Rust (rustup), installé par ce script et inutile pour utiliser l'éditeur ? [o/N] " rep
+    case "$rep" in
+      o|O|y|Y) rustup self uninstall -y && echo "✔ Rust désinstallé." ;;
+      *) echo "ℹ Rust conservé (utile pour recompiler ou pour d'autres projets)." ;;
+    esac
+  fi
+fi
+
 echo
-echo "Terminé ! Essaie :  ${CMD} fichier.rs"
+if [ "$MAN_INSTALLED" -eq 1 ]; then
+  echo "Terminé ! Essaie :  ${CMD} fichier.rs     (aide : man ${CMD})"
+else
+  echo "Terminé ! Essaie :  ${CMD} fichier.rs"
+fi
+
+# Must stay the last command: the script itself lives in the folder being removed
+if [ "$REMOVE_SRC" -eq 1 ]; then
+  cd "$HOME" && rm -rf "$SRC_DIR" && echo "✔ Dossier source supprimé."
+fi

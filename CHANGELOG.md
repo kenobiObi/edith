@@ -13,4 +13,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - 11 Marvel themes (Infinity Ultron, J.A.R.V.I.S., Iron Man, …) with a live-preview menu.
 - Lightweight syntax highlighting, detected from the extension, well-known file names or a shebang.
 - Markdown highlighting (headings, emphasis, code, fenced blocks, links, lists, quotes, tables).
-- `install.sh` (Linux) and `install.ps1` (Windows) installers that create the `xedit` command and clean up build files.
+- `install.sh` (Linux) and `install.ps1` (Windows) installers that create the `edith` command and clean up build files.

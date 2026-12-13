@@ -1,1 +1,0 @@
-/home/funny/trash/edith/target/release/edith: /home/funny/trash/edith/src/app.rs /home/funny/trash/edith/src/editing.rs /home/funny/trash/edith/src/highlight.rs /home/funny/trash/edith/src/input.rs /home/funny/trash/edith/src/main.rs /home/funny/trash/edith/src/theme.rs /home/funny/trash/edith/src/ui.rs /home/funny/trash/edith/src/util.rs

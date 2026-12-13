@@ -51,4 +51,4 @@ if (-not $already) {
     Write-Host "✔ $InstallDir ajouté au PATH utilisateur."
 }
 Write-Host ""
-Write-Host "Terminé ! Ouvre un NOUVEAU terminal puis essaie :  xedit fichier.rs"
+Write-Host "Terminé ! Ouvre un NOUVEAU terminal puis essaie :  edith fichier.rs"

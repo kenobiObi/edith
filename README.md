@@ -2,7 +2,7 @@
 
 A fast, terminal-based (TUI) text and code editor written in Rust, with **Windows Notepad–style keyboard shortcuts** and a collection of **Marvel-inspired color themes**.
 
-Install it once and launch it anywhere with a single command: `xedit`.
+Install it once and launch it anywhere with a single command: `edith`.
 
 ## Features
 
@@ -29,7 +29,7 @@ cd edith
 ./install.sh
 ```
 
-This builds the project and installs the `xedit` command to `~/.local/bin` (and adds it to your `PATH` if needed). Open a new terminal afterwards.
+This builds the project and installs the `edith` command to `~/.local/bin` (and adds it to your `PATH` if needed). Open a new terminal afterwards.
 
 | Command | Effect |
 |---|---|
@@ -37,7 +37,7 @@ This builds the project and installs the `xedit` command to `~/.local/bin` (and 
 | `./install.sh --system` | Install for all users (`/usr/local/bin`, uses `sudo`) |
 | `./install.sh --uninstall` | Uninstall (add `--system` if installed system-wide) |
 
-> **Note:** the `x11-apps` package also ships a graphical editor called `xedit`. The installer detects this and asks for confirmation before continuing. Edit the `CMD` variable at the top of `install.sh` to use another name.
+> **Note:** the `x11-apps` package also ships a graphical editor called `edith`. The installer detects this and asks for confirmation before continuing. Edit the `CMD` variable at the top of `install.sh` to use another name.
 
 ### Windows (PowerShell)
 
@@ -45,7 +45,7 @@ This builds the project and installs the `xedit` command to `~/.local/bin` (and 
 .\install.ps1
 ```
 
-This installs `xedit.exe` to `%LOCALAPPDATA%\xedit` and adds it to your user `PATH`. Open a new terminal afterwards. Use `.\install.ps1 -Uninstall` to remove it.
+This installs `edith.exe` to `%LOCALAPPDATA%\edith` and adds it to your user `PATH`. Open a new terminal afterwards. Use `.\install.ps1 -Uninstall` to remove it.
 
 If script execution is blocked:
 
@@ -65,8 +65,8 @@ cargo build --release
 ## Usage
 
 ```bash
-xedit                 # new empty buffer
-xedit main.rs         # open (or create) a file
+edith                 # new empty buffer
+edith main.rs         # open (or create) a file
 ```
 
 ### Keyboard shortcuts
@@ -125,7 +125,7 @@ The selected theme is stored in `~/.config/edith/theme` (Linux) or `%APPDATA%\ed
 ```
 edith/
 ├── Cargo.toml
-├── install.sh          # Linux installer (creates the `xedit` command)
+├── install.sh          # Linux installer (creates the `edith` command)
 ├── install.ps1         # Windows installer
 └── src/
     ├── main.rs         # entry point and event loop

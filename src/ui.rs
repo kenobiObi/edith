@@ -49,7 +49,7 @@ impl App {
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "Sans titre".into());
-        let left = format!(" ◆ MarvEdit │ {}{}", name, if self.dirty { " ●" } else { "" });
+        let left = format!(" ◆ edith │ {}{}", name, if self.dirty { " ●" } else { "" });
         let right = format!("{} ", t.name);
         f.render_widget(
             Paragraph::new(pad_between(&left, &right, chunks[0].width as usize)).style(bar),

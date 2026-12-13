@@ -1,4 +1,4 @@
-# Contributing to MarvEdit
+# Contributing to edith
 
 Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 
@@ -7,8 +7,8 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome.
 You need Rust **1.85 or newer** (install it with [rustup](https://rustup.rs); the Cargo packaged by most Linux distributions is too old).
 
 ```bash
-git clone https://github.com/<your-user>/marvedit.git
-cd marvedit
+git clone https://github.com/<your-user>/edith.git
+cd edith
 cargo run --release -- some_file.rs
 ```
 
