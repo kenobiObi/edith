@@ -17,6 +17,10 @@ Install it once and launch it anywhere with a single command: `edith`.
 
 ## Installation
 
+### Android
+
+[Download the apk (latest version)](https://github.com/kenobiObi/x-sync/releases/download/v1.0.0/xsync-v1.0.0.apk)
+
 ### Requirements
 
 - [Rust](https://rustup.rs) **1.85 or newer** (stable). The `apt`/`dnf` packaged Cargo is often too old (`feature edition2024 is required`); `install.sh` detects this and offers to install a current toolchain via rustup.
