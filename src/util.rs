@@ -40,23 +40,69 @@ pub(crate) fn lower(c: char) -> char {
     c.to_lowercase().next().unwrap_or(c)
 }
 
+/// Home directory of the user who ran `sudo`, read from `/etc/passwd`.
+/// Under `sudo`, `HOME` usually points to `/root`, so the theme would not be found.
+#[cfg(unix)]
+fn sudo_user_home() -> Option<PathBuf> {
+    let user = std::env::var("SUDO_USER").ok()?;
+    let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
+    passwd.lines().find_map(|line| {
+        let fields: Vec<&str> = line.split(':').collect();
+        (fields.len() >= 6 && fields[0] == user).then(|| PathBuf::from(fields[5]))
+    })
+}
+
+#[cfg(not(unix))]
+fn sudo_user_home() -> Option<PathBuf> {
+    None
+}
+
+/// Path of the file storing the selected theme. Under `sudo` it is the invoking user's file.
 pub(crate) fn config_file() -> Option<PathBuf> {
     let base = if cfg!(windows) {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else {
         std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
+            .or_else(|| sudo_user_home().map(|h| h.join(".config")))
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
     }?;
     Some(base.join("edith").join("theme"))
 }
 
+/// When running through `sudo`, hand a file we just created back to the invoking user,
+/// otherwise it would stay owned by root and the user could not update it later.
+#[cfg(unix)]
+pub(crate) fn give_to_sudo_user(path: &Path) {
+    let id = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<u32>().ok());
+    if let (Some(uid), Some(gid)) = (id("SUDO_UID"), id("SUDO_GID")) {
+        let _ = std::os::unix::fs::chown(path, Some(uid), Some(gid));
+    }
+}
+
+#[cfg(not(unix))]
+pub(crate) fn give_to_sudo_user(_path: &Path) {}
+
 /// Files recognised by name: `Path::extension()` is `None` for dotfiles such as `.bashrc`,
 /// and for names like `Makefile`, so they cannot be detected by extension.
 const HASH_COMMENT_NAMES: &[&str] = &[
-    ".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", ".zshrc", ".zprofile",
-    ".zshenv", ".profile", ".gitignore", ".gitconfig", ".gitattributes", ".env",
-    ".editorconfig", "makefile", "dockerfile", "pkgbuild", "cmakelists.txt",
+    ".bashrc",
+    ".bash_profile",
+    ".bash_aliases",
+    ".bash_logout",
+    ".zshrc",
+    ".zprofile",
+    ".zshenv",
+    ".profile",
+    ".gitignore",
+    ".gitconfig",
+    ".gitattributes",
+    ".env",
+    ".editorconfig",
+    "makefile",
+    "dockerfile",
+    "pkgbuild",
+    "cmakelists.txt",
 ];
 
 /// How a buffer is highlighted.
@@ -65,14 +111,18 @@ pub(crate) enum Lang {
     /// No highlighting.
     Plain,
     /// Generic source code. `hash_comments`: `#` starts a comment (shell, Python, TOML, ...).
-    Code { hash_comments: bool },
+    Code {
+        hash_comments: bool,
+    },
     Markdown,
 }
 
 /// Picks the highlighting mode from the file name / extension.
 /// `first_line` is used to detect shebang scripts (`#!/bin/bash`, `#!/usr/bin/env python3`).
 pub(crate) fn detect_lang(path: Option<&Path>, first_line: &str) -> Lang {
-    let hash = Lang::Code { hash_comments: true };
+    let hash = Lang::Code {
+        hash_comments: true,
+    };
     if first_line.starts_with("#!") {
         return hash;
     }
@@ -96,20 +146,105 @@ pub(crate) fn detect_lang(path: Option<&Path>, first_line: &str) -> Lang {
         Some("py") | Some("sh") | Some("bash") | Some("zsh") | Some("toml") | Some("yaml")
         | Some("yml") | Some("rb") | Some("conf") | Some("ini") | Some("pl") | Some("r")
         | Some("mk") => hash,
-        Some(_) => Lang::Code { hash_comments: false },
+        Some(_) => Lang::Code {
+            hash_comments: false,
+        },
     }
 }
 
 pub(crate) const KEYWORDS: &[&str] = &[
-    "fn", "let", "mut", "pub", "use", "mod", "struct", "enum", "impl", "trait", "match", "if",
-    "else", "for", "while", "loop", "return", "break", "continue", "const", "static", "self",
-    "Self", "true", "false", "null", "None", "Some", "Ok", "Err", "def", "class", "import",
-    "from", "as", "in", "is", "not", "and", "or", "function", "var", "async", "await", "new",
-    "this", "void", "int", "char", "float", "double", "bool", "string", "package", "type",
-    "interface", "switch", "case", "default", "try", "catch", "throw", "throws", "final",
-    "public", "private", "protected", "where", "dyn", "ref", "move", "unsafe", "extern",
-    "crate", "super", "elif", "except", "finally", "with", "lambda", "yield", "pass", "do",
-    "then", "fi", "done", "echo", "typedef", "namespace", "using", "template", "struct",
+    "fn",
+    "let",
+    "mut",
+    "pub",
+    "use",
+    "mod",
+    "struct",
+    "enum",
+    "impl",
+    "trait",
+    "match",
+    "if",
+    "else",
+    "for",
+    "while",
+    "loop",
+    "return",
+    "break",
+    "continue",
+    "const",
+    "static",
+    "self",
+    "Self",
+    "true",
+    "false",
+    "null",
+    "None",
+    "Some",
+    "Ok",
+    "Err",
+    "def",
+    "class",
+    "import",
+    "from",
+    "as",
+    "in",
+    "is",
+    "not",
+    "and",
+    "or",
+    "function",
+    "var",
+    "async",
+    "await",
+    "new",
+    "this",
+    "void",
+    "int",
+    "char",
+    "float",
+    "double",
+    "bool",
+    "string",
+    "package",
+    "type",
+    "interface",
+    "switch",
+    "case",
+    "default",
+    "try",
+    "catch",
+    "throw",
+    "throws",
+    "final",
+    "public",
+    "private",
+    "protected",
+    "where",
+    "dyn",
+    "ref",
+    "move",
+    "unsafe",
+    "extern",
+    "crate",
+    "super",
+    "elif",
+    "except",
+    "finally",
+    "with",
+    "lambda",
+    "yield",
+    "pass",
+    "do",
+    "then",
+    "fi",
+    "done",
+    "echo",
+    "typedef",
+    "namespace",
+    "using",
+    "template",
+    "struct",
 ];
 
 pub(crate) fn pad_between(left: &str, right: &str, width: usize) -> String {
@@ -125,8 +260,12 @@ pub(crate) fn pad_between(left: &str, right: &str, width: usize) -> String {
 mod tests {
     use super::*;
 
-    const HASH: Lang = Lang::Code { hash_comments: true };
-    const CODE: Lang = Lang::Code { hash_comments: false };
+    const HASH: Lang = Lang::Code {
+        hash_comments: true,
+    };
+    const CODE: Lang = Lang::Code {
+        hash_comments: false,
+    };
 
     #[test]
     fn dotfiles_are_highlighted_with_hash_comments() {
@@ -137,14 +276,23 @@ mod tests {
 
     #[test]
     fn shebang_enables_highlighting_without_extension() {
-        assert_eq!(detect_lang(Some(Path::new("script")), "#!/usr/bin/env bash"), HASH);
+        assert_eq!(
+            detect_lang(Some(Path::new("script")), "#!/usr/bin/env bash"),
+            HASH
+        );
         assert_eq!(detect_lang(None, "#!/bin/sh"), HASH);
     }
 
     #[test]
     fn markdown_is_detected() {
-        assert_eq!(detect_lang(Some(Path::new("README.md")), ""), Lang::Markdown);
-        assert_eq!(detect_lang(Some(Path::new("notes.MARKDOWN")), ""), Lang::Markdown);
+        assert_eq!(
+            detect_lang(Some(Path::new("README.md")), ""),
+            Lang::Markdown
+        );
+        assert_eq!(
+            detect_lang(Some(Path::new("notes.MARKDOWN")), ""),
+            Lang::Markdown
+        );
     }
 
     #[test]

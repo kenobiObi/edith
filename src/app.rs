@@ -87,7 +87,6 @@ pub(crate) struct App {
     pub(crate) quit: bool,
 }
 
-
 impl App {
     pub(crate) fn new() -> Self {
         let mut app = App {
@@ -138,8 +137,10 @@ impl App {
         if let Some(p) = config_file() {
             if let Some(dir) = p.parent() {
                 let _ = fs::create_dir_all(dir);
+                give_to_sudo_user(dir);
             }
-            let _ = fs::write(p, self.theme().name);
+            let _ = fs::write(&p, self.theme().name);
+            give_to_sudo_user(&p);
         }
     }
 
@@ -247,7 +248,11 @@ impl App {
         if a == self.cur {
             return None;
         }
-        Some(if a < self.cur { (a, self.cur) } else { (self.cur, a) })
+        Some(if a < self.cur {
+            (a, self.cur)
+        } else {
+            (self.cur, a)
+        })
     }
 
     pub(crate) fn selected_text(&self) -> String {
@@ -428,5 +433,4 @@ impl App {
         self.delete_selection();
         self.insert_raw(t);
     }
-
 }

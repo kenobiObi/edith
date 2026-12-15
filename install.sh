@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs MarvEdit and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
+# Installs edith and creates the `edith` command (Linux: Debian/Ubuntu/Fedora/...).
 #
 #   ./install.sh              install for the current user (~/.local/bin)
 #   ./install.sh --system     install for everyone (/usr/local/bin, asks for sudo)
@@ -48,8 +48,60 @@ update_mandb() {
   fi
 }
 
+# `sudo` ignores the user's PATH and only searches its own `secure_path`, so a user install
+# (~/.local/bin) is invisible to it ("sudo: <cmd>: command not found").
+ROOT_SUDO="sudo"
+[ "$(id -u)" -eq 0 ] && ROOT_SUDO=""
+
+# True if `sudo <cmd>` can find the command
+sudo_finds_cmd() { sudo sh -c 'command -v "$1" >/dev/null 2>&1' _ "$CMD"; }
+
+# Make `sudo <cmd>` work, with the user's consent. Creates a symlink to the installed binary.
+setup_sudo_access() {
+  command -v sudo >/dev/null 2>&1 || return 0
+  [ -z "$ROOT_SUDO" ] && return 0   # already root: nothing to do
+
+  if [ "$SYSTEM" -eq 1 ]; then
+    # Installed in /usr/local/bin: just check that sudo's secure_path includes it
+    if sudo_finds_cmd; then echo "✔ « sudo ${CMD} » fonctionne."; return 0; fi
+  else
+    read -r -p "  Rendre « sudo ${CMD} » utilisable (crée un lien dans /usr/local/bin, demande sudo) ? [O/n] " rep
+    case "$rep" in
+      n|N) echo "ℹ « sudo ${CMD} » ne trouvera pas la commande (sudo ignore ~/.local/bin). Utilise : sudo ${DEST}"; return 0 ;;
+    esac
+    if sudo mkdir -p /usr/local/bin && sudo ln -sf "$DEST" "/usr/local/bin/${CMD}" && sudo_finds_cmd; then
+      echo "✔ « sudo ${CMD} » fonctionne (lien : /usr/local/bin/${CMD})."
+      return 0
+    fi
+  fi
+
+  # This sudoers does not search /usr/local/bin: fall back to /usr/bin
+  echo "⚠ Le sudoers de cette machine ne cherche pas dans /usr/local/bin."
+  read -r -p "  Créer un lien dans /usr/bin à la place ? [O/n] " rep
+  case "$rep" in n|N) echo "ℹ Aucun lien créé. Utilise : sudo ${DEST}"; return 0 ;; esac
+  if sudo ln -sf "$DEST" "/usr/bin/${CMD}" && sudo_finds_cmd; then
+    echo "✔ « sudo ${CMD} » fonctionne (lien : /usr/bin/${CMD})."
+  else
+    echo "⚠ Impossible de rendre « sudo ${CMD} » utilisable automatiquement."
+  fi
+}
+
+# Remove the symlinks created by setup_sudo_access (only links pointing to our binary)
+remove_sudo_links() {
+  local l target
+  for l in "/usr/local/bin/${CMD}" "/usr/bin/${CMD}"; do
+    [ -L "$l" ] || continue
+    target="$(readlink "$l")"
+    case "$target" in
+      "$DEST"|"/usr/local/bin/${CMD}")
+        $ROOT_SUDO rm -f "$l" && echo "✔ Lien ${l} supprimé." ;;
+    esac
+  done
+}
+
 # ── Uninstall ──
 if [ "$UNINSTALL" -eq 1 ]; then
+  remove_sudo_links
   if [ -e "$DEST" ]; then
     $SUDO rm -f "$DEST"
     echo "✔ ${DEST} supprimé."
@@ -61,7 +113,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     update_mandb
     echo "✔ ${MAN_DEST} supprimé."
   fi
-  echo "(La configuration du thème reste dans ~/.config/marvedit — supprime-la à la main si tu veux.)"
+  echo "(La configuration du thème reste dans ~/.config/edith — supprime-la à la main si tu veux.)"
   exit 0
 fi
 
@@ -108,7 +160,7 @@ echo "✔ $(cargo --version)"
 # ── Name clash with another "edith" (e.g. the X11 editor from x11-apps) ──
 if EXISTING="$(command -v "$CMD" 2>/dev/null)" && [ "$EXISTING" != "$DEST" ]; then
   echo "⚠ Une commande « ${CMD} » existe déjà : ${EXISTING}"
-  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de MarvEdit."
+  echo "  Selon l'ordre du PATH, ce sera peut-être elle qui sera lancée à la place de edith."
   read -r -p "  Continuer quand même ? [o/N] " rep
   case "$rep" in o|O|y|Y) ;; *) echo "Annulé."; exit 1 ;; esac
 fi
@@ -141,6 +193,9 @@ else
   echo "⚠ Aucun fichier de page de manuel (*.1) trouvé dans le projet : « man ${CMD} » ne sera pas disponible."
 fi
 
+# ── sudo ──
+setup_sudo_access
+
 # ── PATH (user install only) ──
 if [ "$SYSTEM" -eq 0 ]; then
   case ":${PATH}:" in
@@ -150,7 +205,7 @@ if [ "$SYSTEM" -eq 0 ]; then
       LINE='export PATH="$HOME/.local/bin:$PATH"'
       for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
         [ -f "$rc" ] || continue
-        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the MarvEdit installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
+        grep -qF "$LINE" "$rc" 2>/dev/null || { printf '\n# Added by the edith installer\n%s\n' "$LINE" >> "$rc"; echo "✔ PATH mis à jour dans ${rc}"; }
       done
       echo "ℹ Ouvre un nouveau terminal (ou fais : export PATH=\"\$HOME/.local/bin:\$PATH\") pour utiliser « ${CMD} »."
       ;;
@@ -166,8 +221,8 @@ if [ "$KEEP_BUILD" -eq 0 ]; then
   rm -rf "${SRC_DIR}/target"
   echo "✔ Fichiers de compilation supprimés (target/)."
 
-  # Safety: only offer to delete the folder if it really is the MarvEdit project
-  if [ "$SRC_DIR" = "/" ] || [ "$SRC_DIR" = "$HOME" ] || ! grep -q '^name = "marvedit"' "${SRC_DIR}/Cargo.toml" 2>/dev/null; then
+  # Safety: only offer to delete the folder if it really is the edith project
+  if [ "$SRC_DIR" = "/" ] || [ "$SRC_DIR" = "$HOME" ] || ! grep -q '^name = "edith"' "${SRC_DIR}/Cargo.toml" 2>/dev/null; then
     :
   elif [ -d "${SRC_DIR}/.git" ]; then
     echo "ℹ Dossier source conservé (dépôt git détecté)."
