@@ -10,7 +10,7 @@ keywords = ["editor", "tui", "terminal", "text-editor", "ratatui"]
 categories = ["command-line-utilities", "text-editors"]
 
 [dependencies]
-ratatui = "0.29"
+ratatui = "0.30"
 # System clipboard (X11 + Wayland on Linux, native on Windows/macOS)
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
