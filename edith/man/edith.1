@@ -1,0 +1,243 @@
+.TH XEDIT 1 "2026-12-12" "edith 0.1.0" "User Commands"
+.SH NAME
+edith \- terminal text and code editor with Notepad\-style shortcuts
+.SH SYNOPSIS
+.B edith
+.RI [ FILE ]
+.br
+.B edith
+.B \-\-help
+|
+.B \-\-version
+.SH DESCRIPTION
+.B edith
+(edith) is a text and code editor that runs in a terminal, like
+.BR nano (1)
+or
+.BR vim (1) ,
+but with the keyboard shortcuts of a graphical editor such as Windows Notepad:
+.B Ctrl+O
+opens a file,
+.B Ctrl+S
+saves,
+.B Shift+Arrow
+selects text, and so on.
+There are no modes.
+.PP
+It auto\-closes parentheses, square brackets and curly braces, offers a menu of
+Marvel\-inspired color themes, and highlights source code and Markdown files.
+.PP
+If
+.I FILE
+does not exist, an empty buffer is opened and the file is created when saved.
+Without
+.IR FILE ,
+an empty untitled buffer is opened.
+.SH OPTIONS
+.TP
+.BR \-h ", " \-\-help
+Print a short help text and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.TP
+.B \-\-
+End of options; the next argument is a file name (useful for names that start with a dash).
+.SH KEY BINDINGS
+.SS Files
+.TP
+.B Ctrl+N
+New empty buffer.
+.TP
+.B Ctrl+O
+Open a file (a prompt asks for the path).
+.TP
+.B Ctrl+S
+Save. A prompt asks for a path if the buffer has none.
+.TP
+.BR F12 ", " Ctrl+Shift+S
+Save as. Many terminals do not deliver
+.BR Ctrl+Shift+S ,
+so
+.B F12
+is the reliable choice.
+.TP
+.B Ctrl+Q
+Quit. If there are unsaved changes, the editor asks whether to save
+.RB ( O / Y ),
+discard
+.RB ( N )
+or cancel
+.RB ( Esc ).
+.SS Moving and selecting
+.TP
+.B Arrow keys
+Move the cursor.
+.TP
+.BR Ctrl+Left ", " Ctrl+Right
+Move by word.
+.TP
+.BR Home ", " End
+Start or end of the line.
+.TP
+.BR Ctrl+Home ", " Ctrl+End
+Start or end of the file.
+.TP
+.BR PageUp ", " PageDown
+Move one screen up or down.
+.TP
+.B Shift + any movement key
+Extend the selection (for example
+.BR Shift+Left ,
+.BR Shift+End ,
+.BR Ctrl+Shift+Right ).
+.TP
+.B Ctrl+A
+Select everything.
+.TP
+.B Esc
+Clear the selection.
+.SS Editing
+.TP
+.BR Ctrl+X ", " Ctrl+C ", " Ctrl+V
+Cut, copy and paste, using the system clipboard when available.
+.TP
+.BR Ctrl+Z ", " Ctrl+Y
+Undo and redo.
+.B Ctrl+Shift+Z
+also redoes.
+.TP
+.BR Ctrl+Backspace ", " Ctrl+Delete
+Delete the previous or next word.
+.TP
+.BR Tab ", " Shift+Tab
+Indent or unindent the current line or the selected lines (4 spaces).
+.TP
+.BR ( ", " [ ", " {
+Insert the matching closing character and place the cursor between the two.
+Typing the closing character steps over it, pressing
+.B Backspace
+between a pair deletes both, and pressing
+.B Enter
+between braces creates an indented block.
+With a selection, the selection is wrapped instead.
+Auto\-closing is disabled while pasting.
+.SS Searching
+.TP
+.B Ctrl+F
+Search (case\-insensitive). The match is selected.
+.TP
+.B F3
+Go to the next match.
+.TP
+.B Ctrl+G
+Go to a line number.
+.SS Appearance
+.TP
+.BR Ctrl+T ", " F2
+Open the theme menu.
+Use
+.BR Up / Down
+to preview a theme,
+.B Enter
+to keep it and
+.B Esc
+to cancel.
+.SS Prompts
+In the prompt line at the bottom of the screen,
+.B Enter
+confirms,
+.B Esc
+cancels and
+.B Ctrl+U
+clears the input.
+.SH THEMES
+The available themes are: Infinity Ultron, J.A.R.V.I.S., Iron Man, Captain America,
+Hulk, Thor, Black Panther, Thanos, Doctor Strange, Spider\-Man and Loki.
+The selected theme is remembered between sessions.
+.SH SYNTAX HIGHLIGHTING
+The highlighting mode is chosen from the file name:
+.IP \(bu 2
+Markdown (\fI.md\fR, \fI.markdown\fR): headings, emphasis, inline code, fenced code blocks, links,
+lists, quotes, tables.
+.IP \(bu 2
+Source code: keywords, strings, numbers, comments and brackets.
+.IP \(bu 2
+Well\-known names without an extension (\fI.bashrc\fR, \fI.zshrc\fR, \fIMakefile\fR,
+\fIDockerfile\fR, \fI.gitignore\fR, ...) and files starting with a
+.B #!
+line are treated as scripts with
+.B #
+comments.
+.IP \(bu 2
+Plain text (\fI.txt\fR, \fI.log\fR, \fI.csv\fR) and unknown files without an extension are not colored.
+.SH USING WITH SUDO
+To edit a system file, run the editor through
+.BR sudo (8):
+.PP
+.RS
+.B sudo edith /etc/hosts
+.RE
+.PP
+The theme of the user who ran
+.B sudo
+is used, and a theme chosen during the session is saved to that user's configuration
+(not to root's).
+The clipboard may be unavailable as root; the editor then falls back to an internal clipboard.
+.PP
+.BR sudo (8)
+only searches its own
+.IR secure_path ,
+so a copy installed in
+.I ~/.local/bin
+is not found ("command not found").
+.B install.sh
+offers to create a symbolic link in
+.I /usr/local/bin
+(or
+.I /usr/bin
+if the local
+.BR sudoers (5)
+configuration does not search
+.IR /usr/local/bin )
+so that
+.B sudo edith
+works.
+.PP
+Running only the editing session with your own privileges is safer.
+.BR sudoedit (8)
+copies the file, starts the editor as you, and writes the result back as root:
+.PP
+.RS
+.B EDITOR=edith sudoedit /etc/hosts
+.RE
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/edith/theme
+Name of the selected theme. Defaults to
+.IR ~/.config/edith/theme .
+.SH NOTES
+Tab characters are converted to four spaces when a file is opened.
+Line endings (LF or CRLF) are preserved when saving.
+.PP
+Another program called
+.B edith
+(a graphical editor from the X11 applications) exists on some systems.
+Use
+.B which edith
+to check which one is started, and
+.B man 1 edith
+(or
+.B man \-a edith )
+to read the right manual.
+.SH BUGS
+Wide characters (CJK, emoji) are assumed to be one cell wide and may misalign.
+Mouse input and search\-and\-replace are not implemented.
+.SH SEE ALSO
+.BR nano (1),
+.BR vim (1),
+.BR less (1) ,
+.BR sudo (8) ,
+.BR sudoedit (8)
+.SH AUTHOR
+Titan_Amd.

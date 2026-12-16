@@ -3,11 +3,15 @@ name = "edith"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-description = "Éditeur de texte/code TUI aux raccourcis Notepad, thèmes Marvel"
+description = "Terminal text/code editor with Notepad-style shortcuts and Marvel themes"
+license = "MIT"
+readme = "README.md"
+keywords = ["editor", "tui", "terminal", "text-editor", "ratatui"]
+categories = ["command-line-utilities", "text-editors"]
 
 [dependencies]
 ratatui = "0.29"
-# Presse-papiers système (X11 + Wayland sous Linux, natif sous Windows/macOS)
+# System clipboard (X11 + Wayland on Linux, native on Windows/macOS)
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
 [profile.release]

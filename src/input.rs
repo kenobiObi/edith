@@ -20,6 +20,7 @@ impl App {
             Mode::Prompt { kind, input, after } => self.prompt_key(key, kind, input, after),
             Mode::Confirm(p) => self.confirm_key(key, p),
             Mode::Themes { sel, orig } => self.themes_key(key, sel, orig),
+            Mode::ReplaceConfirm { replaced } => self.replace_key(key, replaced),
         }
     }
 
@@ -63,14 +64,14 @@ impl App {
             KeyCode::Tab => self.tab(),
             KeyCode::BackTab => self.untab(),
             KeyCode::Backspace => {
-                if ctrl {
+                if ctrl || alt {
                     self.delete_word_back()
                 } else {
                     self.backspace()
                 }
             }
             KeyCode::Delete => {
-                if ctrl {
+                if ctrl || alt {
                     self.delete_word_fwd()
                 } else {
                     self.delete()
@@ -131,10 +132,10 @@ impl App {
             'v' => self.paste(),
             'a' => self.select_all(),
             'f' => self.open_prompt(PromptKind::Find),
+            // Ctrl+H is "Replace" in Notepad; Ctrl+R is an alias (some terminals send Ctrl+H for Backspace)
+            'h' | 'r' => self.open_prompt(PromptKind::ReplaceFind),
             'g' => self.open_prompt(PromptKind::Goto),
             't' => self.open_themes(),
-            // Beaucoup de terminaux envoient Ctrl+H pour Ctrl+Retour arrière
-            'h' => self.delete_word_back(),
             _ => {}
         }
     }
@@ -142,7 +143,11 @@ impl App {
     pub(crate) fn open_save_as(&mut self) {
         self.mode = Mode::Prompt {
             kind: PromptKind::SaveAs,
-            input: self.path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
+            input: self
+                .path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
             after: None,
         };
     }
@@ -154,7 +159,13 @@ impl App {
         };
     }
 
-    pub(crate) fn prompt_key(&mut self, key: KeyEvent, kind: PromptKind, mut input: String, after: Option<Pending>) {
+    pub(crate) fn prompt_key(
+        &mut self,
+        key: KeyEvent,
+        kind: PromptKind,
+        mut input: String,
+        after: Option<Pending>,
+    ) {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         match key.code {
             KeyCode::Esc => return,
@@ -181,6 +192,18 @@ impl App {
                         self.find_next();
                     }
                     PromptKind::Goto => self.goto_line(&input),
+                    PromptKind::ReplaceFind => {
+                        if input.is_empty() {
+                            self.msg = "Rien à remplacer".into();
+                        } else {
+                            self.last_find = input;
+                            self.open_prompt(PromptKind::ReplaceWith);
+                        }
+                    }
+                    PromptKind::ReplaceWith => {
+                        self.last_replace = input;
+                        self.start_replace();
+                    }
                 }
                 return;
             }
@@ -237,4 +260,23 @@ impl App {
         self.mode = Mode::Themes { sel, orig };
     }
 
+    /// Keys while an interactive replace is running (the current match is selected).
+    pub(crate) fn replace_key(&mut self, key: KeyEvent, replaced: usize) {
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('Q') => self.finish_replace(replaced),
+            KeyCode::Enter
+            | KeyCode::Char('o')
+            | KeyCode::Char('O')
+            | KeyCode::Char('y')
+            | KeyCode::Char('Y') => self.replace_step(replaced, true),
+            KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Char(' ') => {
+                self.replace_step(replaced, false)
+            }
+            KeyCode::Char('t') | KeyCode::Char('T') | KeyCode::Char('a') | KeyCode::Char('A') => {
+                let n = self.replace_all(replaced == 0);
+                self.finish_replace(replaced + n);
+            }
+            _ => self.mode = Mode::ReplaceConfirm { replaced },
+        }
+    }
 }

@@ -3,11 +3,12 @@
 
    .\install.ps1              install for the current user
    .\install.ps1 -Uninstall   uninstall
+   .\install.ps1 -KeepBuild   keep the build files (target\) after installing
 
  If script execution is blocked:
    powershell -ExecutionPolicy Bypass -File .\install.ps1
 #>
-param([switch]$Uninstall)
+param([switch]$Uninstall, [switch]$KeepBuild)
 
 $ErrorActionPreference = 'Stop'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'edith'
@@ -50,5 +51,33 @@ if (-not $already) {
     [Environment]::SetEnvironmentVariable('Path', $new, 'User')
     Write-Host "✔ $InstallDir ajouté au PATH utilisateur."
 }
+# Cleanup: remove what is no longer needed to run the editor
+# (the installed .exe is standalone, so build files and optionally the sources can go)
+$SrcDir = $PSScriptRoot
+$RemoveSrc = $false
+if (-not $KeepBuild) {
+    Remove-Item -Recurse -Force (Join-Path $SrcDir 'target') -ErrorAction SilentlyContinue
+    Write-Host "✔ Fichiers de compilation supprimés (target\)."
+
+    # Safety: only offer to delete the folder if it really is the edith project
+    $cargoToml = Join-Path $SrcDir 'Cargo.toml'
+    $isProject = (Test-Path $cargoToml) -and (Select-String -Path $cargoToml -Pattern '^name = "edith"' -Quiet)
+    if ($isProject -and ($SrcDir.TrimEnd('\') -ne $env:USERPROFILE.TrimEnd('\'))) {
+        if (Test-Path (Join-Path $SrcDir '.git')) {
+            Write-Host "ℹ Dossier source conservé (dépôt git détecté)."
+        } else {
+            $rep = Read-Host "  Supprimer aussi le dossier source ($SrcDir) ? [o/N]"
+            if ($rep -match '^[oOyY]') { $RemoveSrc = $true }
+        }
+    }
+}
+
 Write-Host ""
 Write-Host "Terminé ! Ouvre un NOUVEAU terminal puis essaie :  edith fichier.rs"
+
+# Must stay the last command: the script itself lives in the folder being removed
+if ($RemoveSrc) {
+    Set-Location $env:USERPROFILE
+    Remove-Item -Recurse -Force $SrcDir
+    Write-Host "✔ Dossier source supprimé."
+}

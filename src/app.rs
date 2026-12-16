@@ -40,6 +40,8 @@ pub(crate) enum PromptKind {
     SaveAs,
     Find,
     Goto,
+    ReplaceFind, // "replace what?"
+    ReplaceWith, // "replace with?"
 }
 
 pub(crate) enum Mode {
@@ -50,6 +52,10 @@ pub(crate) enum Mode {
         after: Option<Pending>,
     },
     Confirm(Pending),
+    /// Interactive replace: the current match is selected and the user is asked what to do.
+    ReplaceConfirm {
+        replaced: usize,
+    },
     Themes {
         sel: usize,
         orig: usize,
@@ -83,6 +89,7 @@ pub(crate) struct App {
     pub(crate) mode: Mode,
     pub(crate) msg: String,
     pub(crate) last_find: String,
+    pub(crate) last_replace: String,
     pub(crate) burst: bool,
     pub(crate) quit: bool,
 }
@@ -112,6 +119,7 @@ impl App {
             mode: Mode::Edit,
             msg: String::new(),
             last_find: String::new(),
+            last_replace: String::new(),
             burst: false,
             quit: false,
         };

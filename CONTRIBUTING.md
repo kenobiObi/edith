@@ -32,8 +32,11 @@ cargo test
 | Support a new file type / keywords | `src/util.rs` (`detect_lang`, `KEYWORDS`) |
 | Change colors for code or Markdown | `src/highlight.rs` |
 | Change the layout or status bars | `src/ui.rs` |
+| Change the icon | `assets/make_icon.py`, then run `python3 assets/make_icon.py` and commit the generated files |
+| Change the desktop entry (menu name, categories, MIME types) | `assets/edith.desktop.in` (check with `desktop-file-validate`) |
+| Update the manual page | `man/edith.1` (check it with `mandoc -T lint -W warning man/edith.1`) |
 
-If you add or change a shortcut, also update the shortcut table in `README.md` and the hint line in `src/ui.rs`.
+If you add or change a shortcut, also update the shortcut table in `README.md`, the key bindings in `man/edith.1` and the hint line in `src/ui.rs`.
 
 ## Guidelines
 

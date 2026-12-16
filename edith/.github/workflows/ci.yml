@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - run: cargo test --locked
+
+  scripts-and-docs:
+    name: ShellCheck, man page and desktop entry lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck install.sh
+      - run: sudo apt-get update && sudo apt-get install -y mandoc
+      - run: mandoc -T lint -W warning man/edith.1
+      - run: sudo apt-get install -y desktop-file-utils
+      - run: |
+          sed -e 's|@NAME@|edith|; s|@EXEC@|/usr/local/bin/edith|; s|@CMD@|edith|' assets/edith.desktop.in > /tmp/edith.desktop
+          desktop-file-validate /tmp/edith.desktop

@@ -49,7 +49,11 @@ impl App {
             .as_ref()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "Sans titre".into());
-        let left = format!(" ◆ edith │ {}{}", name, if self.dirty { " ●" } else { "" });
+        let left = format!(
+            " ◆ edith │ {}{}",
+            name,
+            if self.dirty { " ●" } else { "" }
+        );
         let right = format!("{} ", t.name);
         f.render_widget(
             Paragraph::new(pad_between(&left, &right, chunks[0].width as usize)).style(bar),
@@ -164,11 +168,14 @@ impl App {
             Mode::Edit => {
                 let (text, style) = if self.msg.is_empty() {
                     (
-                        " ^O Ouvrir  ^S Enreg.  ^F Chercher  ^G Aller à  ^Z Annuler  ^T Thèmes  ^Q Quitter".to_string(),
+                        " ^O Ouvrir  ^S Enreg.  ^F Chercher  ^H Remplacer  ^G Aller à  ^Z Annuler  ^T Thèmes  ^Q Quitter".to_string(),
                         Style::default().fg(t.gutter).bg(t.bg),
                     )
                 } else {
-                    (format!(" {}", self.msg), Style::default().fg(t.accent).bg(t.bg))
+                    (
+                        format!(" {}", self.msg),
+                        Style::default().fg(t.accent).bg(t.bg),
+                    )
                 };
                 f.render_widget(Paragraph::new(text).style(style), bottom);
             }
@@ -178,6 +185,8 @@ impl App {
                     PromptKind::SaveAs => " Enregistrer sous : ",
                     PromptKind::Find => " Rechercher : ",
                     PromptKind::Goto => " Aller à la ligne : ",
+                    PromptKind::ReplaceFind => " Remplacer : ",
+                    PromptKind::ReplaceWith => " Remplacer par : ",
                 };
                 let line = Line::from(vec![
                     Span::styled(label, Style::default().fg(t.accent).bg(t.bg)),
@@ -196,6 +205,22 @@ impl App {
                 cursor = None;
             }
             Mode::Themes { .. } => {
+                cursor = None;
+            }
+            Mode::ReplaceConfirm { replaced } => {
+                let done = if *replaced > 0 {
+                    format!("   [{replaced} fait(s)]")
+                } else {
+                    String::new()
+                };
+                let text = format!(
+                    " Remplacer « {} » par « {} » ?  (O)ui  (N)on  (T)ous  Échap = arrêter{done}",
+                    self.last_find, self.last_replace
+                );
+                f.render_widget(
+                    Paragraph::new(text).style(Style::default().fg(t.accent).bg(t.bg)),
+                    bottom,
+                );
                 cursor = None;
             }
         }

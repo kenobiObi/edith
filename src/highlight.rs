@@ -9,15 +9,18 @@ impl App {
 
     pub(crate) fn highlight_line(&self, chars: &[char]) -> Vec<Color> {
         let t = self.theme();
-        let hash_comments = matches!(self.lang, Lang::Code { hash_comments: true });
+        let hash_comments = matches!(
+            self.lang,
+            Lang::Code {
+                hash_comments: true
+            }
+        );
         let n = chars.len();
         let mut out = vec![t.fg; n];
         let mut i = 0;
         while i < n {
             let c = chars[i];
-            if (c == '/' && i + 1 < n && chars[i + 1] == '/')
-                || (c == '#' && hash_comments)
-            {
+            if (c == '/' && i + 1 < n && chars[i + 1] == '/') || (c == '#' && hash_comments) {
                 out[i..].fill(t.comment);
                 break;
             }
@@ -184,11 +187,15 @@ impl App {
                 start = ts + digits + 2;
             }
         }
-        if start > ts && start + 2 < n && chars[start] == '[' && chars[start + 2] == ']' {
-            if matches!(chars[start + 1], ' ' | 'x' | 'X') {
-                out[start..start + 3].fill(t.num);
-                start += 3;
-            }
+        // Task list checkbox: [ ] / [x]
+        if start > ts
+            && start + 2 < n
+            && chars[start] == '['
+            && chars[start + 2] == ']'
+            && matches!(chars[start + 1], ' ' | 'x' | 'X')
+        {
+            out[start..start + 3].fill(t.num);
+            start += 3;
         }
 
         md_inline(chars, &mut out, start, t);
@@ -228,8 +235,11 @@ fn md_inline(chars: &[char], out: &mut [Color], from: usize, t: &Theme) {
             },
             '*' | '_' => {
                 // Bold: **text** or __text__
-                if chars.get(i + 1) == Some(&c) && !chars.get(i + 2).is_none_or(|x| x.is_whitespace()) {
-                    let close = (i + 3..n.saturating_sub(1)).find(|&k| chars[k] == c && chars[k + 1] == c);
+                if chars.get(i + 1) == Some(&c)
+                    && !chars.get(i + 2).is_none_or(|x| x.is_whitespace())
+                {
+                    let close =
+                        (i + 3..n.saturating_sub(1)).find(|&k| chars[k] == c && chars[k + 1] == c);
                     if let Some(k) = close {
                         out[i..k + 2].fill(t.num);
                         i = k + 2;
@@ -238,7 +248,9 @@ fn md_inline(chars: &[char], out: &mut [Color], from: usize, t: &Theme) {
                 }
                 // Italic: *text* or _text_ (underscores inside words, like snake_case, are ignored)
                 let word_before = i > from && is_word(chars[i - 1]);
-                let ok_open = !chars.get(i + 1).is_none_or(|x| x.is_whitespace() || *x == c);
+                let ok_open = !chars
+                    .get(i + 1)
+                    .is_none_or(|x| x.is_whitespace() || *x == c);
                 if ok_open && !(c == '_' && word_before) {
                     let close = (i + 2..n).find(|&k| {
                         chars[k] == c
@@ -254,7 +266,11 @@ fn md_inline(chars: &[char], out: &mut [Color], from: usize, t: &Theme) {
                 i += 1;
             }
             '[' | '!' => {
-                let open = if c == '!' && chars.get(i + 1) == Some(&'[') { i + 1 } else { i };
+                let open = if c == '!' && chars.get(i + 1) == Some(&'[') {
+                    i + 1
+                } else {
+                    i
+                };
                 if chars[open] != '[' {
                     i += 1;
                     continue;
@@ -283,7 +299,6 @@ fn md_inline(chars: &[char], out: &mut [Color], from: usize, t: &Theme) {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

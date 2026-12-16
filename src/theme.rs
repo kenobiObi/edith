@@ -67,6 +67,7 @@ impl Theme {
 }
 
 //                          nom                  bg        fg        accent    kw        string    num       comment   func      type      sel_bg    sel_fg    line_bg   gutter    bar_bg    bar_fg
+#[rustfmt::skip] // keep the aligned palette table readable
 pub(crate) static THEMES: [Theme; 11] = [
     // Infinity Ultron : métal gunmetal, œil cramoisi, 6 Pierres d'Infinité en couleurs de syntaxe
     Theme::new("Infinity Ultron",   0x0a0a0f, 0xd5d8de, 0xe3172e, 0xb15cff, 0x3ddc97, 0xffd60a, 0x5b6070, 0x3da5ff, 0xff6b3d, 0x5a0f1a, 0xffffff, 0x14141c, 0x4a4f5e, 0x240b12, 0xff5a6e),

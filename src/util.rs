@@ -256,6 +256,30 @@ pub(crate) fn pad_between(left: &str, right: &str, width: usize) -> String {
     format!("{left}{}{right}", " ".repeat(width - l - r))
 }
 
+/// Replaces every non-overlapping, case-insensitive occurrence of `find` (already lowercased
+/// with [`lower`]) in `line`. Returns the new line and the number of replacements.
+pub(crate) fn replace_in_line(line: &str, find: &[char], with: &str) -> (String, usize) {
+    if find.is_empty() {
+        return (line.to_string(), 0);
+    }
+    let chars: Vec<char> = line.chars().collect();
+    let lowered: Vec<char> = chars.iter().map(|c| lower(*c)).collect();
+    let mut out = String::with_capacity(line.len());
+    let mut count = 0;
+    let mut i = 0;
+    while i < chars.len() {
+        if i + find.len() <= chars.len() && lowered[i..i + find.len()] == *find {
+            out.push_str(with);
+            count += 1;
+            i += find.len();
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    (out, count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +326,34 @@ mod tests {
         assert_eq!(detect_lang(Some(Path::new("notes.txt")), ""), Lang::Plain);
         assert_eq!(detect_lang(Some(Path::new("README")), "hello"), Lang::Plain);
         assert_eq!(detect_lang(None, ""), Lang::Plain);
+    }
+
+    fn q(s: &str) -> Vec<char> {
+        s.chars().map(lower).collect()
+    }
+
+    #[test]
+    fn replace_in_line_is_case_insensitive_and_non_overlapping() {
+        assert_eq!(
+            replace_in_line("Foo foo FOO", &q("foo"), "x"),
+            ("x x x".to_string(), 3)
+        );
+        assert_eq!(
+            replace_in_line("aaaa", &q("aa"), "b"),
+            ("bb".to_string(), 2)
+        );
+        assert_eq!(
+            replace_in_line("héllo Hé", &q("hé"), "e"),
+            ("ello e".to_string(), 2)
+        );
+    }
+
+    #[test]
+    fn replace_in_line_edge_cases() {
+        assert_eq!(replace_in_line("abc", &q("x"), "y"), ("abc".to_string(), 0));
+        assert_eq!(replace_in_line("abc", &q(""), "y"), ("abc".to_string(), 0));
+        assert_eq!(replace_in_line("abc", &q("b"), ""), ("ac".to_string(), 1));
+        // the replacement may contain the searched text without looping forever
+        assert_eq!(replace_in_line("a", &q("a"), "aa"), ("aa".to_string(), 1));
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates the MarvEdit icon: a big blocky "E" made of five flat color bands,
+"""Generates the edith icon: a big blocky "E" made of five flat color bands,
 with a hard black drop shadow and a thin light outline around the shadow, on a dark grey tile.
 
 Pure Python (no dependencies). Run from the repository root:
@@ -7,7 +7,7 @@ Pure Python (no dependencies). Run from the repository root:
     python3 assets/make_icon.py            # default palette
     python3 assets/make_icon.py red        # another palette (see PALETTES)
 
-Outputs assets/icons/hicolor/<N>x<N>/apps/xedit.png and assets/icons/hicolor/scalable/apps/xedit.svg
+Outputs assets/icons/hicolor/<N>x<N>/apps/edith.png and assets/icons/hicolor/scalable/apps/edith.svg
 (the installer renames them after the installed command).
 """
 import os
@@ -173,10 +173,10 @@ def main():
     for size in SIZES:
         d = os.path.join(OUT, f"{size}x{size}", "apps")
         os.makedirs(d, exist_ok=True)
-        write_png(os.path.join(d, "xedit.png"), grid, size)
+        write_png(os.path.join(d, "edith.png"), grid, size)
     d = os.path.join(OUT, "scalable", "apps")
     os.makedirs(d, exist_ok=True)
-    write_svg(os.path.join(d, "xedit.svg"), grid)
+    write_svg(os.path.join(d, "edith.svg"), grid)
     print(f"Icons ({palette}) written to", OUT)
 
 

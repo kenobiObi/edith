@@ -111,7 +111,11 @@ impl App {
         let nr = (r + dy).clamp(0, last);
         if nr == r {
             // Aux bords du document : aller au début / à la fin de ligne
-            let col = if dy > 0 { clen(&self.lines[self.cur.0]) } else { 0 };
+            let col = if dy > 0 {
+                clen(&self.lines[self.cur.0])
+            } else {
+                0
+            };
             self.want_col = col;
             self.move_to((self.cur.0, col), extend);
             return;
@@ -194,7 +198,11 @@ impl App {
             self.insert_raw("\n");
             return;
         }
-        let prev = if c > 0 { chars.get(c - 1).copied() } else { None };
+        let prev = if c > 0 {
+            chars.get(c - 1).copied()
+        } else {
+            None
+        };
         let next = chars.get(c).copied();
         let opener = prev.and_then(closer_of);
         if opener.is_some() && opener == next {
@@ -222,7 +230,8 @@ impl App {
         self.begin_edit(EditKind::Deleting);
         if c > 0 {
             let chars: Vec<char> = self.lines[r].chars().collect();
-            let pair = closer_of(chars[c - 1]).is_some() && closer_of(chars[c - 1]) == chars.get(c).copied();
+            let pair = closer_of(chars[c - 1]).is_some()
+                && closer_of(chars[c - 1]) == chars.get(c).copied();
             let l = &mut self.lines[r];
             let s = byte_idx(l, c - 1);
             let e = byte_idx(l, if pair { c + 1 } else { c });
@@ -341,30 +350,137 @@ impl App {
 
     // ───── Recherche / aller à ─────
 
+    /// The search text as lowercase characters (searches are case-insensitive).
+    fn query_chars(&self) -> Vec<char> {
+        self.last_find.chars().map(lower).collect()
+    }
+
+    /// First match of `q` (already lowercased) at or after `from`, without wrapping around.
+    pub(crate) fn find_forward(&self, q: &[char], from: Pos) -> Option<(Pos, Pos)> {
+        if q.is_empty() {
+            return None;
+        }
+        for r in from.0..self.lines.len() {
+            let chars: Vec<char> = self.lines[r].chars().map(lower).collect();
+            let start = if r == from.0 { from.1 } else { 0 };
+            if chars.len() < q.len() || start + q.len() > chars.len() {
+                continue;
+            }
+            for i in start..=chars.len() - q.len() {
+                if chars[i..i + q.len()] == *q {
+                    return Some(((r, i), (r, i + q.len())));
+                }
+            }
+        }
+        None
+    }
+
     pub(crate) fn find_next(&mut self) {
         if self.last_find.is_empty() {
             self.open_prompt(PromptKind::Find);
             return;
         }
-        let q: Vec<char> = self.last_find.chars().map(lower).collect();
-        let n = self.lines.len();
-        let start = self.cur;
-        for k in 0..=n {
-            let r = (start.0 + k) % n;
-            let chars: Vec<char> = self.lines[r].chars().map(lower).collect();
-            let from = if k == 0 { start.1 } else { 0 };
-            if q.len() > chars.len() || from + q.len() > chars.len() {
-                continue;
+        let q = self.query_chars();
+        let found = self
+            .find_forward(&q, self.cur)
+            .or_else(|| self.find_forward(&q, (0, 0)));
+        match found {
+            Some((a, b)) => {
+                self.anchor = Some(a);
+                self.cur = b;
             }
-            for i in from..=chars.len() - q.len() {
-                if chars[i..i + q.len()] == q[..] {
-                    self.anchor = Some((r, i));
-                    self.cur = (r, i + q.len());
-                    return;
+            None => self.msg = format!("Introuvable : « {} »", self.last_find),
+        }
+    }
+
+    // ───── Replace ─────
+
+    /// Starts an interactive replace session (`last_find` → `last_replace`) on the first match.
+    pub(crate) fn start_replace(&mut self) {
+        if self.last_find.is_empty() {
+            self.msg = "Rien à remplacer".into();
+            return;
+        }
+        let q = self.query_chars();
+        // Start at the beginning of the selection so a match that is already selected is included
+        let from = self.sel_range().map(|(a, _)| a).unwrap_or(self.cur);
+        let found = self
+            .find_forward(&q, from)
+            .or_else(|| self.find_forward(&q, (0, 0)));
+        match found {
+            Some((a, b)) => {
+                self.anchor = Some(a);
+                self.cur = b;
+                self.mode = Mode::ReplaceConfirm { replaced: 0 };
+            }
+            None => self.msg = format!("Introuvable : « {} »", self.last_find),
+        }
+    }
+
+    /// Replaces the selected match (when `replace`) or skips it, then selects the next one.
+    /// The whole session is a single undo step.
+    pub(crate) fn replace_step(&mut self, mut replaced: usize, replace: bool) {
+        if replace {
+            if let Some((a, b)) = self.sel_range() {
+                if replaced == 0 {
+                    self.begin_edit(EditKind::Other);
+                } else {
+                    self.dirty = true;
                 }
+                self.delete_range(a, b);
+                let with = self.last_replace.clone();
+                self.insert_raw(&with);
+                replaced += 1;
             }
         }
-        self.msg = format!("Introuvable : « {} »", self.last_find);
+        let q = self.query_chars();
+        match self.find_forward(&q, self.cur) {
+            Some((a, b)) => {
+                self.anchor = Some(a);
+                self.cur = b;
+                self.mode = Mode::ReplaceConfirm { replaced };
+            }
+            None => self.finish_replace(replaced),
+        }
+    }
+
+    /// Replaces every occurrence in the whole document. `checkpoint`: start a new undo step
+    /// (false when a replace session already did). Returns the number of replacements.
+    pub(crate) fn replace_all(&mut self, checkpoint: bool) -> usize {
+        let q = self.query_chars();
+        let mut total = 0;
+        let new_lines: Vec<String> = self
+            .lines
+            .iter()
+            .map(|l| {
+                let (s, n) = replace_in_line(l, &q, &self.last_replace);
+                total += n;
+                s
+            })
+            .collect();
+        if total == 0 {
+            return 0;
+        }
+        if checkpoint {
+            self.begin_edit(EditKind::Other);
+        } else {
+            self.dirty = true;
+        }
+        self.lines = new_lines;
+        self.anchor = None;
+        self.cur.0 = self.cur.0.min(self.lines.len() - 1);
+        self.cur.1 = self.cur.1.min(clen(&self.lines[self.cur.0]));
+        total
+    }
+
+    pub(crate) fn finish_replace(&mut self, count: usize) {
+        self.anchor = None;
+        self.mode = Mode::Edit;
+        self.msg = match count {
+            0 => "Aucun remplacement".into(),
+            1 => "1 remplacement".into(),
+            n => format!("{n} remplacements"),
+        };
     }
 
     pub(crate) fn goto_line(&mut self, s: &str) {
@@ -379,14 +495,17 @@ impl App {
     }
 
     pub(crate) fn open_prompt(&mut self, kind: PromptKind) {
-        let input = if kind == PromptKind::Find {
-            if self.sel_range().is_some() && !self.selected_text().contains('\n') {
-                self.selected_text()
-            } else {
-                self.last_find.clone()
+        let input = match kind {
+            // Prefill with the selection (if it is on one line), otherwise with the last search
+            PromptKind::Find | PromptKind::ReplaceFind => {
+                if self.sel_range().is_some() && !self.selected_text().contains('\n') {
+                    self.selected_text()
+                } else {
+                    self.last_find.clone()
+                }
             }
-        } else {
-            String::new()
+            PromptKind::ReplaceWith => self.last_replace.clone(),
+            _ => String::new(),
         };
         self.mode = Mode::Prompt {
             kind,
@@ -394,5 +513,106 @@ impl App {
             after: None,
         };
     }
+}
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app_with(text: &[&str], find: &str, with: &str) -> App {
+        let mut app = App::new();
+        app.lines = text.iter().map(|s| s.to_string()).collect();
+        app.last_find = find.into();
+        app.last_replace = with.into();
+        app
+    }
+
+    fn in_session(app: &App) -> bool {
+        matches!(app.mode, Mode::ReplaceConfirm { .. })
+    }
+
+    #[test]
+    fn find_forward_does_not_wrap() {
+        let app = app_with(&["abc", "xabc"], "abc", "");
+        let q = app.query_chars();
+        assert_eq!(app.find_forward(&q, (0, 0)), Some(((0, 0), (0, 3))));
+        assert_eq!(app.find_forward(&q, (0, 1)), Some(((1, 1), (1, 4))));
+        assert_eq!(app.find_forward(&q, (1, 2)), None);
+    }
+
+    #[test]
+    fn replace_all_replaces_everywhere_in_one_undo_step() {
+        let mut app = app_with(&["Foo bar foo", "no match", "FOO"], "foo", "x");
+        assert_eq!(app.replace_all(true), 3);
+        assert_eq!(app.lines, vec!["x bar x", "no match", "x"]);
+        assert!(app.dirty);
+        app.undo();
+        assert_eq!(app.lines, vec!["Foo bar foo", "no match", "FOO"]);
+    }
+
+    #[test]
+    fn replace_all_without_match_changes_nothing() {
+        let mut app = app_with(&["abc"], "zzz", "x");
+        assert_eq!(app.replace_all(true), 0);
+        assert!(!app.dirty);
+        assert!(app.undo.is_empty());
+    }
+
+    #[test]
+    fn interactive_replace_one_by_one_with_skip() {
+        let mut app = app_with(&["a1 a2 a3"], "a", "b");
+        app.start_replace();
+        assert!(in_session(&app));
+        assert_eq!(app.sel_range(), Some(((0, 0), (0, 1))));
+        app.replace_step(0, true); // replace first
+        assert_eq!(app.lines[0], "b1 a2 a3");
+        app.replace_step(1, false); // skip second
+        assert_eq!(app.sel_range(), Some(((0, 6), (0, 7))));
+        app.replace_step(1, true); // replace third -> no more matches -> session ends
+        assert_eq!(app.lines[0], "b1 a2 b3");
+        assert!(!in_session(&app));
+        assert_eq!(app.msg, "2 remplacements");
+        // the whole session is a single undo step
+        app.undo();
+        assert_eq!(app.lines[0], "a1 a2 a3");
+    }
+
+    #[test]
+    fn replacement_containing_the_search_text_terminates() {
+        let mut app = app_with(&["a a"], "a", "aa");
+        app.start_replace();
+        app.replace_step(0, true);
+        app.replace_step(1, true);
+        assert_eq!(app.lines[0], "aa aa");
+        assert!(!in_session(&app));
+    }
+
+    #[test]
+    fn replace_all_after_some_single_replacements_keeps_one_undo_step() {
+        let mut app = app_with(&["a a a a"], "a", "b");
+        app.start_replace();
+        app.replace_step(0, true); // 1 replaced
+        let n = app.replace_all(false);
+        assert_eq!(n, 3);
+        assert_eq!(app.lines[0], "b b b b");
+        app.undo();
+        assert_eq!(app.lines[0], "a a a a");
+    }
+
+    #[test]
+    fn start_replace_wraps_to_matches_before_the_cursor() {
+        let mut app = app_with(&["x", "needle"], "needle", "n");
+        app.cur = (1, 6); // after the only match
+        app.start_replace();
+        assert!(in_session(&app));
+        assert_eq!(app.sel_range(), Some(((1, 0), (1, 6))));
+    }
+
+    #[test]
+    fn nothing_found_does_not_start_a_session() {
+        let mut app = app_with(&["abc"], "zzz", "x");
+        app.start_replace();
+        assert!(!in_session(&app));
+        assert!(app.msg.starts_with("Introuvable"));
+    }
 }
