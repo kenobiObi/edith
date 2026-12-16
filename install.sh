@@ -9,6 +9,7 @@ set -euo pipefail
 
 CMD="edith"
 BIN_NAME="edith"
+APP_NAME="edith"   # name shown in the applications menu
 MIN_RUST="1.85"   # recent dependencies use edition 2024
 SYSTEM=0
 UNINSTALL=0
@@ -40,6 +41,16 @@ else
   MAN_DIR="${HOME}/.local/share/man/man1"   # found by man-db because ~/.local/bin is in PATH
 fi
 MAN_DEST="${MAN_DIR}/${CMD}.1"
+
+# Desktop entry + icons (freedesktop.org locations)
+if [ "$SYSTEM" -eq 1 ]; then
+  DATA_DIR="/usr/local/share"
+else
+  DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+fi
+APPS_DIR="${DATA_DIR}/applications"
+ICONS_DIR="${DATA_DIR}/icons/hicolor"
+DESKTOP_DEST="${APPS_DIR}/${CMD}.desktop"
 
 # Refresh the man-db index (only useful for system-wide installs; harmless otherwise)
 update_mandb() {
@@ -99,6 +110,64 @@ remove_sudo_links() {
   done
 }
 
+# Ask the desktop environment to re-read the application and icon databases (best effort)
+refresh_desktop_caches() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    $SUDO update-desktop-database -q "$APPS_DIR" >/dev/null 2>&1 || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    $SUDO gtk-update-icon-cache -q -t -f "$ICONS_DIR" >/dev/null 2>&1 || true
+  fi
+}
+
+# Install the .desktop entry (application menu) and the icons. Linux only.
+install_desktop_entry() {
+  local tpl="assets/edith.desktop.in" exec_path content tmp src rel sizedir count=0
+  if [ ! -f "$tpl" ]; then
+    echo "⚠ Modèle d'entrée de bureau introuvable (${tpl}) : pas d'icône ni d'entrée dans le menu des applications."
+    return 0
+  fi
+
+  # Absolute path: desktop sessions do not always have ~/.local/bin in their PATH.
+  # The Exec key needs quotes if the path contains spaces.
+  exec_path="$DEST"
+  case "$exec_path" in *" "*) exec_path="\"${exec_path}\"" ;; esac
+
+  content="$(<"$tpl")"
+  content="${content//@NAME@/"$APP_NAME"}"
+  content="${content//@EXEC@/"$exec_path"}"
+  content="${content//@CMD@/"$CMD"}"
+  tmp="$(mktemp)"
+  printf '%s\n' "$content" > "$tmp"
+  $SUDO install -Dm644 "$tmp" "$DESKTOP_DEST"
+  rm -f "$tmp"
+
+  # Icons: assets/icons/hicolor/<size>/apps/<anything>.{png,svg}  ->  <ICONS_DIR>/<size>/apps/<cmd>.<ext>
+  for src in assets/icons/hicolor/*/apps/*.*; do
+    [ -f "$src" ] || continue
+    rel="${src#assets/icons/hicolor/}"
+    sizedir="${rel%%/*}"
+    $SUDO install -Dm644 "$src" "${ICONS_DIR}/${sizedir}/apps/${CMD}.${src##*.}"
+    count=$((count + 1))
+  done
+
+  refresh_desktop_caches
+  echo "✔ Entrée de menu installée : ${DESKTOP_DEST}  (${count} icônes)"
+}
+
+remove_desktop_entry() {
+  local removed=0 f
+  if [ -e "$DESKTOP_DEST" ]; then $SUDO rm -f "$DESKTOP_DEST"; removed=1; fi
+  for f in "${ICONS_DIR}"/*/apps/"${CMD}".png "${ICONS_DIR}"/*/apps/"${CMD}".svg; do
+    if [ -e "$f" ]; then $SUDO rm -f "$f"; removed=1; fi
+  done
+  if [ "$removed" -eq 1 ]; then
+    refresh_desktop_caches
+    echo "✔ Entrée de menu et icônes supprimées."
+  fi
+  return 0
+}
+
 # ── Uninstall ──
 if [ "$UNINSTALL" -eq 1 ]; then
   remove_sudo_links
@@ -113,6 +182,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
     update_mandb
     echo "✔ ${MAN_DEST} supprimé."
   fi
+  remove_desktop_entry
   echo "(La configuration du thème reste dans ~/.config/edith — supprime-la à la main si tu veux.)"
   exit 0
 fi
@@ -192,6 +262,9 @@ if [ -n "$MAN_SRC" ]; then
 else
   echo "⚠ Aucun fichier de page de manuel (*.1) trouvé dans le projet : « man ${CMD} » ne sera pas disponible."
 fi
+
+# ── Application menu entry + icons ──
+install_desktop_entry
 
 # ── sudo ──
 setup_sudo_access
