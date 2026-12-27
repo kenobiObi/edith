@@ -19,6 +19,7 @@ pub(crate) fn closer_of(c: char) -> Option<char> {
         '(' => Some(')'),
         '[' => Some(']'),
         '{' => Some('}'),
+        '"' => Some('"'),
         _ => None,
     }
 }
